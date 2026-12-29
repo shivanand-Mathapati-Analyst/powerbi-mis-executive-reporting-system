@@ -1,6 +1,6 @@
 <div align="center">
 
-# 📊 MIS Executive Reporting System — theLook eCommerce
+# 📊 MIS Executive Reporting System — theLook eCommerce(Power BI)
 
 ### End-to-end daily, weekly & monthly MIS reporting, target tracking, SLA monitoring and exception reporting built on a continuously updated BigQuery eCommerce dataset — **refresh the report to see the latest daily data**, also built in **Microsoft Excel**
 
