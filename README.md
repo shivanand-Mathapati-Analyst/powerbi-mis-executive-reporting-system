@@ -6,7 +6,7 @@
 
 [![Tool](https://img.shields.io/badge/Tool-Power%20BI%20Desktop-F2C811?style=for-the-badge&logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 [![Source](https://img.shields.io/badge/Source-Google%20BigQuery-4285F4?style=for-the-badge&logo=googlebigquery&logoColor=white)](#-data-source)
-[![Data Model](https://img.shields.io/badge/Data%20Model-Snow-flake%20Schema-blue?style=for-the-badge)](#️-data-model)
+[![Data Model](https://img.shields.io/badge/Data%20Model-Snowflake%20Schema-blue?style=for-the-badge)](#️-data-model)
 [![Data](https://img.shields.io/badge/Data-Live%20Source%20%7C%20Refresh%20for%20Latest-0F9D8A?style=for-the-badge)](#-live-data--refresh)
 [![Excel](https://img.shields.io/badge/Also%20built%20in-Excel-217346?style=for-the-badge&logo=microsoftexcel&logoColor=white)](#-excel-version)
 [![Status](https://img.shields.io/badge/Status-Complete-success?style=for-the-badge)](#)
