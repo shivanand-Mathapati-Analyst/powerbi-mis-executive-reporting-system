@@ -94,7 +94,7 @@ The source dataset keeps updating, and the report is built to pick up that new d
 3. Relationships, the calendar and all 35+ measures recalculate
 4. Check the Daily and Weekly pages for the new latest day
 
-> **Import mode, not DirectQuery:** the data is stored in the report and updated when you refresh. Publishing the report to the Power BI Service would allow a scheduled daily refresh, which is listed in the [roadmap](#-limitations--roadmap). Because item statuses in this dataset change over time, past figures can shift slightly after a refresh.
+> **Import mode, not DirectQuery:** the data is stored in the report and updated when you refresh. Publishing the report to the Power BI Service would allow a scheduled daily refresh. Because item statuses in this dataset change over time, past figures can shift slightly after a refresh.
 
 ---
 
@@ -196,33 +196,66 @@ Item statuses: `Shipped`, `Complete`, `Processing`, `Cancelled`, `Returned`.
 
 ---
 
-## 🗃️ Data Model
+## 🗃️ Data Model & Relationships
 
-A star-style model with `order_items` as the central fact table and a DAX-built `Calendar` as the date dimension.
+The project follows a **Snowflake Schema**, with `order_items` serving as the central fact table and multiple dimension tables providing contextual information for analytical reporting.
 
-<img src="images/datamodel.png" alt="Power BI Data Model View" width="100%">
+A DAX-generated `Calendar` table acts as the dedicated date dimension, supporting time-intelligence calculations, trend analysis, and period-over-period comparisons.
 
-| From (many) | To (one) |
-|---|---|
-| `order_items[order_id]` | `orders[order_id]` |
-| `order_items[product_id]` | `products[id]` |
-| `order_items[user_id]` | `users[id]` |
-| `order_items[inventory_item_id]` | `inventory_items[id]` |
-| `products[distribution_center_id]` | `distribution_centers[id]` |
-| `order_items[Order_Date]` | `Calendar[Date]` |
+![Power BI Snowflake Data Model](images/datamodel.png)
 
-All relationships are many-to-one with single-direction filtering.
+### Relationship Structure
 
-| Table | Type | Description |
+The model follows a one-to-many relationship structure, with dimension tables filtering the central fact table through single-direction cross-filtering.
+
+| One-side (Dimension) | Many-side (Fact) | Relationship |
 |---|---|---|
-| **order_items** | Fact | One row per item sold, with status, timestamps and sale price |
-| **orders, products, users, inventory_items, distribution_centers** | Dimension | Order header, product master, customers, stock units with cost, warehouses |
-| **Calendar** | Dimension | Built in DAX from 1 January of the first order year to the later of the last order date and today; marked as the date table |
-| **Target Growth** | Parameter | What-if table that drives the target growth rate (0–50%, default 10%) |
-| **_Measures** | Measure table | Disconnected table that holds all measures |
+| `orders[order_id]` | `order_items[order_id]` | 1 : * |
+| `products[id]` | `order_items[product_id]` | 1 : * |
+| `users[id]` | `order_items[user_id]` | 1 : * |
+| `inventory_items[id]` | `order_items[inventory_item_id]` | 1 : * |
+| `distribution_centers[id]` | `products[distribution_center_id]` | 1 : * |
+| `Calendar[Date]` | `order_items[Order_Date]` | 1 : * |
 
-**Key calculated columns:** `Order_Date`, `Days in Processing`, `Processing Days Bucket` (sorted by `Processing Days Bucket Sort Order`), `Negative Margin Flag`, `Date Error Flag`; on `Calendar`: `Week_Start`, `Weeks Ago`, `Month_Year` (sorted by `Month_Start`).
+**Cross-filter direction:** Single direction across all relationships.
 
+### Table Structure & Purpose
+
+| Table | Classification | Purpose |
+|---|---|---|
+| `order_items` | **Fact** | Central transaction table containing item-level sales, order statuses, timestamps, and sale prices. |
+| `orders` | Dimension | Stores order creation, shipping, delivery, and return information. |
+| `products` | Dimension | Contains product attributes, brand, category, department, cost, and distribution center. |
+| `users` | Dimension | Stores customer demographics and geographical information. |
+| `inventory_items` | Dimension | Contains inventory records, product details, and acquisition costs. |
+| `distribution_centers` | Dimension | Stores warehouse information, geographical coordinates, and center names. |
+| `Calendar` | Date Dimension | Supports daily, weekly, monthly, and year-over-year analysis. |
+| `Target Growth` | What-If Parameter | Controls the target growth rate (0–50%), with a default value of 10%. |
+| `_Measures` | Measure Table | Centralizes and organizes DAX measures. |
+
+### Calculated Columns & Data Preparation
+
+| Table | Calculated Column | Purpose |
+|---|---|---|
+| `order_items` | `Order_Date` | Extracts the order date for calendar-based analysis. |
+| `order_items` | `Days in Processing` | Calculates order-item processing duration in days. |
+| `order_items` | `Processing Days Bucket` | Groups processing durations into reporting categories. |
+| `order_items` | `Processing Days Bucket Sort Order` | Maintains the correct chronological order of processing buckets. |
+| `order_items` | `Negative Margin Flag` | Identifies transactions where sale price is lower than product cost. |
+| `order_items` | `Date Error Flag` | Identifies invalid or inconsistent date records. |
+| `Calendar` | `Week_Start` | Identifies the starting date of each week. |
+| `Calendar` | `Weeks Ago` | Calculates the relative number of weeks from the current week. |
+| `Calendar` | `Month_Year` | Creates a month-year label, sorted by `Month_Start`. |
+
+### Calendar Table Configuration
+
+The `Calendar` table was generated using DAX with the following configuration:
+
+- **Start Date:** 1 January of the earliest order year.
+- **End Date:** The later of the last order date and the current date.
+- **Date Table:** Marked as the official date table in Power BI.
+- **Sorting:** `Month_Year` sorted by `Month_Start`.
+- **Time Intelligence:** Supports daily, weekly, monthly, and year-over-year analysis.
 ---
 
 ## 📏 Business Rules & Assumptions
@@ -451,21 +484,16 @@ FROM `bigquery-public-data.thelook_ecommerce.order_items`
 MIS-Executive-Reporting-System/
 │
 ├── dashboard/
-│   └── (report on Google Drive, see Download section)
-├── theme/
-│   └── MIS_Navy_Teal_Theme.json         # Custom Power BI theme
-├── excel/
-│   └── (workbook on Google Drive, see the Excel repository)
+│   └── MIS_PowerBI_Project.pbix
 ├── images/
-│   ├── live_dashboard.gif
-│   ├── 01-daily.png
-│   ├── 02-weekly.png
-│   ├── 03-monthly.png
-│   ├── 04-targets.png
-│   ├── 05-pending.png
-│   ├── 06-exceptions.png
-│   ├── 07-dashboard.png
-│   └── data-model.png
+│   ├── daily_mis_report.png
+│   ├── weekly_mis_report.png
+│   ├── monthly_mis_report.png
+│   ├── target_vs_actual.png
+│   ├── pending_orders.png
+│   ├── exceptions_report.png
+│   ├── dashboard.png
+│   └── datamodel.png
 └── README.md
 ```
 
@@ -503,16 +531,16 @@ The report answers this with a daily flash, weekly and monthly reviews, a target
 
 | Ageing bucket | Pending items | Pending revenue |
 |---|---:|---:|
-| 0-2 days | 997 | $62,500 |
-| 3-5 days | 442 | $25,370 |
-| 6-10 days | 351 | $21,306 |
-| 11-30 days | 1,155 | $69,881 |
-| 31-90 days | 2,720 | $161,920 |
-| 91-365 days | 8,848 | $538,860 |
-| Over 1 year | 22,077 | $1,322,304 |
+| 0-2 days | 749 | $46,678 |
+| 3-5 days | 566 | $33,091 |
+| 6-10 days | 416 | $26,137 |
+| 11-30 days | 1,156 | $69,239 |
+| 31-90 days | 2,751 | $164,184 |
+| 91-365 days | 8,856 | $539,712 |
+| Over 1 year | 22,096 | $1,323,099 |
 | **Total** | **36,590** | **$2,202,141** |
 
-Average time in Processing is about **717 days**, and the oldest item is **2,905 days** (about 8 years) old. Chicago IL holds the most pending items (4,895) and Intimates is the largest category (2,636). This is partly a characteristic of the synthetic data.
+Average time in Processing is about **718 days**, and the oldest item is **2,906 days** (about 8 years) old. Chicago IL holds the most pending items (4,895) and Intimates is the largest category (2,636). This is partly a characteristic of the synthetic data.
 
 ### 🔴 Finding 2: Inconsistent dates in the source
 
@@ -555,7 +583,7 @@ These are suggested actions based on the findings. Targets, SLA days and thresho
 
 | # | Recommendation | Finding addressed |
 |---|---|---|
-| 1 | Review the **22,077 items older than one year** in Processing: confirm whether they should be shipped, cancelled or closed, and assign an owner | Finding 1 |
+| 1 | Review the **22,096 items older than one year** in Processing: confirm whether they should be shipped, cancelled or closed, and assign an owner | Finding 1 |
 | 2 | Set an **aged-order cut-off** (for example, escalate anything over 30 days) and review the Pending page weekly | Finding 1 |
 | 3 | Add **date-sequence validation** at source (created ≤ shipped ≤ delivered) and exclude flagged records from dispatch-time KPIs | Finding 2 |
 | 4 | Review the **categories above 16%** for cancellations and returns, starting with product descriptions, sizing and stock availability | Finding 3 |
@@ -580,10 +608,6 @@ These are suggested actions based on the findings. Targets, SLA days and thresho
 - Target, pending and exception reports, pivot with slicers and timeline, and a KPI dashboard
 - A Checks sheet reconciling the reports with the source
 
-**Next steps**
-- Publish to the Power BI Service and set a **scheduled daily refresh**
-- Replace the assumed 10% growth target with management-approved targets per category and distribution centre
-- Trace the revenue spike and the date inconsistencies to their root cause
 
 ---
 
@@ -622,11 +646,10 @@ These are suggested actions based on the findings. Targets, SLA days and thresho
 
 ## 👤 Author
 
-**Shivanand S. Mathapati**
+**Shivanand S Mathapati**
 
-- 🌐 Portfolio: [shivanand-mathapati.vercel.app](https://shivanand-mathapati.vercel.app)
-- 💼 LinkedIn: *add link*
-- ✉️ Email: plotforge64@gmail.com
+- 💼 LinkedIn: [shivanand-s-mathapati](https://www.linkedin.com/in/shivanand-s-mathapati/)
+- ✉️ Email: shivanandmathapati350@gmail.com
 - 🐙 GitHub: [shivanand-Mathapati-Analyst](https://github.com/shivanand-Mathapati-Analyst)
 
 ---
